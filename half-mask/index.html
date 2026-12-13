@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Half mask</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#f6f6f4;color:#151514;font:16px/1.5 "Inter Tight",system-ui,sans-serif}
+#setup{max-width:720px;margin:0 auto;padding:48px 24px}
+.mark{font-size:13px;border-bottom:1px solid #151514;padding-bottom:10px;margin-bottom:56px;display:flex;justify-content:space-between}
+h1{font-weight:300;font-size:48px;line-height:1.05;margin-bottom:40px}
+label{display:block;font-size:13px;margin:24px 0 6px}
+input[type=text]{width:100%;font:inherit;font-size:16px;padding:12px 0;border:0;border-bottom:1px solid #151514;background:none;outline:none}
+.row{display:flex;gap:16px;align-items:center}
+input[type=range]{flex:1;accent-color:#151514}
+button{margin-top:40px;font:inherit;font-weight:500;padding:14px 28px;background:#151514;color:#f6f6f4;border:0;cursor:pointer}
+p.note{font-size:13px;margin-top:24px;color:#555}
+#stage{display:none;position:fixed;inset:0;background:#000}
+#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#mask{position:absolute;left:0;right:0;bottom:0;background:#000;pointer-events:none}
+#stage.on{display:block}
+</style>
+</head>
+<body>
+<div id="setup">
+  <div class="mark"><span>Sheth Archives</span><span>page</span></div>
+  <h1>Half mask</h1>
+  <label for="url">YouTube link</label>
+  <input id="url" type="text" placeholder="https://www.youtube.com/watch?v=…">
+  <label for="pct">Black out bottom <span id="pv">50</span>%</label>
+  <div class="row"><input id="pct" type="range" min="0" max="90" value="50"></div>
+  <button id="go">Play fullscreen</button>
+  <p class="note">Drag this window to your second screen first. Esc exits. Space / K pause, J / L skip 10s, M mute.</p>
+</div>
+<div id="stage"><div id="player"></div><div id="mask"></div></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const pct=$('pct'),pv=$('pv'),mask=$('mask'),stage=$('stage');
+let player;
+try{$('url').value=localStorage.hmUrl||'';pct.value=localStorage.hmPct||50}catch(e){}
+const setMask=()=>{pv.textContent=pct.value;mask.style.height=pct.value+'vh'};
+pct.oninput=setMask;setMask();
+
+function vid(u){
+  u=u.trim();
+  const m=u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/);
+  return m?m[1]:(/^[\w-]{11}$/.test(u)?u:null);
+}
+
+const tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.body.appendChild(tag);
+
+$('go').onclick=async()=>{
+  const id=vid($('url').value);
+  if(!id){$('url').focus();return}
+  try{localStorage.hmUrl=$('url').value;localStorage.hmPct=pct.value}catch(e){}
+  stage.classList.add('on');
+  try{await document.documentElement.requestFullscreen()}catch(e){}
+  if(player&&player.loadVideoById){player.loadVideoById(id);return}
+  player=new YT.Player('player',{videoId:id,playerVars:{autoplay:1,controls:0,rel:0,modestbranding:1,playsinline:1,origin:location.origin},
+    events:{onReady:e=>e.target.playVideo()}});
+};
+
+document.addEventListener('fullscreenchange',()=>{
+  if(!document.fullscreenElement){stage.classList.remove('on');player&&player.pauseVideo&&player.pauseVideo()}
+});
+document.addEventListener('keydown',e=>{
+  if(!stage.classList.contains('on')||!player||!player.getPlayerState)return;
+  const k=e.key.toLowerCase(),t=player.getCurrentTime();
+  if(k===' '||k==='k'){e.preventDefault();player.getPlayerState()===1?player.pauseVideo():player.playVideo()}
+  else if(k==='j'||k==='arrowleft')player.seekTo(t-10,true);
+  else if(k==='l'||k==='arrowright')player.seekTo(t+10,true);
+  else if(k==='m')player.isMuted()?player.unMute():player.mute();
+});
+}
+</script>
+</body>
+</html>
